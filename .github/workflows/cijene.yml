@@ -1,0 +1,27 @@
+name: Dnevne cijene
+on:
+  schedule: [{cron: "17 7 * * *"}, {cron: "43 12 * * *"}]
+  workflow_dispatch:
+  push: {branches: [main]}
+permissions: {contents: read, pages: write, id-token: write}
+concurrency: {group: pages, cancel-in-progress: false}
+jobs:
+  objava:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install duckdb
+      - name: Preuzmi arhivu i izračunaj cijene
+        run: |
+          for i in 0 1 2; do
+            D=$(TZ=Europe/Zagreb date -d "-$i day" +%F)
+            if curl -fsSL --retry 3 -o /tmp/a.zip "https://api.cijene.dev/v0/archive/$D.zip" && python3 skripte/obrada.py /tmp/a.zip docs/data "$D"; then exit 0; fi
+          done
+          exit 1
+      - uses: actions/upload-pages-artifact@v3
+        with: {path: docs}
+      - id: d
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="hr"><head><meta charset="utf-8">
+<title>Cijene PGŽ</title>
+<meta name="claude:search" content="Aplikacija za usporedbu cijena hrane i kućanskih potrepština u trgovinama Primorsko-goranske županije. Korisnik pretražuje proizvode po kategorijama, gleda akcije i slaže košaricu koja pokazuje u kojem je lancu najjeftinija. Limeta zaglavlje i bijeli račun s nazubljenim dnom. Usporednik cijena, shopping lista.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#C6F279">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikona-192.png"><link rel="apple-touch-icon" href="ikona-192.png">
+<style>
+:root{color-scheme:light dark;--lim:light-dark(#C6F279,#1E3B10);--bg:light-dark(#F4F9EA,#11190B);--karta:light-dark(#fff,#1B2712);--ink:light-dark(#12220A,#EEF9DF);--tih:light-dark(#4C5C3E,#AEC296);--crta:light-dark(#DCE6CC,#33452a);--akc:light-dark(#1E6A12,#C6F279);--naakc:light-dark(#fff,#12220A);--sniz:light-dark(#B3261E,#FFB4A9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Roboto,system-ui,sans-serif;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+:focus-visible{outline:3px solid var(--akc);outline-offset:2px}
+h1,h2,h3,p{margin:0}.tih{color:var(--tih);font-size:14px}.sred{max-width:760px;margin:0 auto;width:100%;padding:0 16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{background:var(--lim);padding:14px 0 14px;flex:none}
+header h1{font-size:28px;line-height:1.1;letter-spacing:-.3px}
+header .red{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+#zona{border:1.5px solid var(--ink);border-radius:99px;background:transparent;padding:0 12px;height:40px;max-width:172px;font-size:15px;flex:none}#datum{white-space:nowrap}#q::placeholder{color:var(--tih);opacity:1}@media(max-width:380px){#zona{max-width:156px;font-size:14px;padding:0 6px 0 10px}}
+#zona option{background:var(--karta);color:var(--ink)}
+#trazi{display:flex;gap:8px;margin-top:12px}
+#q{flex:1;height:48px;border:0;border-radius:14px;background:var(--karta);padding:0 16px;font-size:16px}
+#skener{width:48px;height:48px;border-radius:14px;background:var(--ink);color:var(--lim);display:grid;place-items:center;flex:none}
+main{flex:1;overflow-y:auto;padding:18px 0 28px;overscroll-behavior:contain}
+nav{flex:none;background:var(--karta);border-top:1px solid var(--crta);padding-bottom:env(safe-area-inset-bottom)}
+nav div{display:flex;max-width:760px;margin:auto}
+nav button{flex:1;height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:13px;color:var(--tih);position:relative}
+nav button[aria-current=page]{color:var(--ink);font-weight:600}nav button[aria-current=page] svg{background:var(--lim);color:var(--ink)}
+nav svg{width:52px;height:28px;padding:3px 0;border-radius:99px}
+#broj{position:absolute;top:4px;left:calc(50% + 10px);background:var(--akc);color:var(--naakc);border-radius:99px;min-width:19px;height:19px;font-size:12px;line-height:19px;text-align:center;font-weight:700;padding:0 5px}
+svg.i{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<header><div class="sred"><div class="red"><div><h1 id="naslov">Cijene PGŽ</h1><p class="tih" id="datum">Učitavam cijene…</p></div>
+<select id="zona" aria-label="Područje"></select></div>
+<div id="trazi"><input id="q" type="search" placeholder="Traži proizvod ili marku" autocomplete="off" aria-label="Traži proizvod"><button id="skener" aria-label="Skeniraj barkod" hidden><svg class="i" width="24" height="24" viewBox="0 0 24 24"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10.5 8v8M14 8v8M17 8v8"/></svg></button></div></div></header>
+<main id="m"><div class="sred" id="tijelo"><p class="tih">Učitavam cijene…</p></div></main>
+<nav><div id="nav"></div></nav>
+<style>
+h2{font-size:20px;line-height:1.2;margin:0 0 10px}section{margin-bottom:28px}.zagl{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.lista{background:var(--karta);border-radius:16px;overflow:hidden}
+.p{display:flex;align-items:center;gap:8px;border-top:1px solid var(--crta);padding-right:10px}.p:first-child{border-top:0}
+.p>button:first-child{flex:1;display:flex;align-items:center;gap:12px;padding:11px 0 11px 16px;min-height:60px}
+.p .n{flex:1}.p .n b{font-weight:500;display:block;overflow-wrap:anywhere}.p .n span{font-size:13.5px;color:var(--tih);display:block}
+.c{text-align:right;flex:none}.c b{font-size:17px;font-variant-numeric:tabular-nums;white-space:nowrap}.c span{display:block;font-size:13px;color:var(--tih);white-space:nowrap}
+.c .post{color:var(--sniz);font-weight:600}
+.plus{width:44px;height:44px;display:grid;place-items:center;flex:none}.plus i{width:28px;height:28px;border-radius:50%;border:1.6px solid var(--tih);display:grid;place-items:center}
+.plus.da i{background:var(--akc);border-color:var(--akc);color:var(--naakc)}.plus svg{width:16px;height:16px;stroke-width:2.4}
+.kat{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.kat button{background:var(--karta);border-radius:16px;padding:14px;min-height:76px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;font-weight:500;line-height:1.2}.kat span{font-size:13px;color:var(--tih);font-weight:400}
+.cip{display:flex;gap:8px;overflow-x:auto;margin:0 -16px 14px;padding:2px 16px;scrollbar-width:none}.cip button{flex:none;height:40px;border-radius:99px;border:1.4px solid var(--crta);padding:0 14px;font-size:15px;background:var(--karta)}.cip button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.gumb{height:48px;border-radius:99px;background:var(--ink);color:var(--bg);padding:0 22px;font-weight:600;display:inline-flex;align-items:center;justify-content:center}.gumb.o{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+.natrag{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:500;margin:-8px 0 4px}
+.racun{background:var(--karta);border-radius:16px 16px 0 0;padding:16px 16px 10px}.zub{height:9px;background:linear-gradient(135deg,var(--karta) 50%,transparent 50%) 0 0/9px 9px repeat-x,linear-gradient(225deg,var(--karta) 50%,transparent 50%) 0 0/9px 9px repeat-x}
+.st{display:flex;align-items:center;gap:8px;min-height:54px;border-top:1px dashed var(--crta)}.st:first-of-type{border-top:0}.st .n{flex:1;font-weight:500}.st .n span{display:block;font-size:13.5px;color:var(--tih);font-weight:400}
+.kol{display:flex;align-items:center;flex:none}.kol button{width:40px;height:44px;display:grid;place-items:center}.kol b{min-width:22px;text-align:center;font-variant-numeric:tabular-nums}
+.poredak{display:grid;gap:12px}.t{display:grid;grid-template-columns:104px 1fr auto;gap:10px;align-items:center;width:100%}.t .tr{height:22px;border-radius:6px;background:var(--crta);opacity:.95;position:relative;overflow:hidden}.t .tr i{position:absolute;inset:0 auto 0 0;background:var(--tih);opacity:.5}.t.prvi .tr i{background:var(--akc);opacity:1}.t.prvi{font-weight:700}.t em{grid-column:2/4;font-style:normal;font-weight:400;font-size:13.5px;color:var(--tih);margin-top:-8px}.t>b{font-variant-numeric:tabular-nums;white-space:nowrap}
+.naj{background:var(--lim);border-radius:16px;padding:16px;margin-bottom:16px}.naj b{font-size:28px;line-height:1.15;display:block}.dvije{background:var(--karta);border-radius:16px;padding:16px}
+dialog{border:0;padding:0;width:100%;max-width:560px;margin:auto auto 0;border-radius:22px 22px 0 0;background:var(--karta);color:var(--ink);max-height:88%}dialog::backdrop{background:#0008}
+dialog .u{padding:20px 16px 20px}dialog h2{font-size:22px}dialog .poredak{margin:18px 0}
+.zatv{float:right;width:44px;height:44px;display:grid;place-items:center;margin:-10px -8px 0 8px}
+.prek{display:flex;align-items:center;justify-content:space-between;min-height:48px;border-top:1px solid var(--crta);padding:0 16px}.prek:first-child{border:0}.prek input{width:22px;height:22px;accent-color:var(--akc)}
+details{border-top:1px solid var(--crta);padding:12px 16px}details:first-child{border:0}summary{cursor:pointer;min-height:24px}details ul{margin:8px 0 0;padding-left:20px}
+#poruka{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:12px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+video{width:100%;border-radius:14px;background:#000;aspect-ratio:4/3;object-fit:cover}
+</style>
+<dialog id="d"><div class="u" id="du"></div></dialog><div id="poruka" role="status"></div>
+<script>
+{
+const $=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const asc=s=>s.toLowerCase().replace(/đ/g,'d').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const eur=x=>x.toLocaleString('hr-HR',{minimumFractionDigits:2,maximumFractionDigits:2})+' €',br=x=>x.toLocaleString('hr-HR',{maximumFractionDigits:3});
+const IK={cijene:'M4 5h16M4 12h16M4 19h10',akcije:'M19 5L5 19M7.5 5a2.5 2.5 0 110 5 2.5 2.5 0 010-5zM16.5 14a2.5 2.5 0 110 5 2.5 2.5 0 010-5z',kosarica:'M5 8h14l1 12H4zM8.5 11V7.500a3.500 3.500 0 017 0V11',postavke:'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5',plus:'M12 5v14M5 12h14',kvaka:'M5 12.500l4.500 4.500L19 7.500',minus:'M5 12h14',x:'M6 6l12 12M18 6L6 18',lijevo:'M15 5l-7 7 7 7'};
+const ik=(n,w=24)=>`<svg class="i" width="${w}" height="${w}" viewBox="0 0 24 24" aria-hidden="true"><path d="${IK[n]}"/></svg>`;
+const KLJ='cijene-pgz-1';let S={zona:0,bez:[],kos:[]};
+try{const x=JSON.parse(localStorage.getItem(KLJ));if(x)S={...S,...x}}catch{}
+const spremi=()=>{try{localStorage.setItem(KLJ,JSON.stringify(S))}catch{}};
+let M,P=[],V=[],PM=new Map,VM=new Map,pog={tab:'cijene'},pov=[],n=0;
+const ukl=c=>!S.bez.includes(c)&&M.imaZona[c][S.zona];
+const cij=(p,c)=>{const x=p[5][c];return Array.isArray(x)?x[S.zona]:x??null};
+// ponude proizvoda u području, od najjeftinije: {c lanac, x cijena, a akcija, o redovna}
+const pon=p=>Object.keys(p[5]).map(Number).filter(ukl).map(c=>({c,x:cij(p,c),a:c in p[6],o:p[6][c]||0})).filter(o=>o.x!=null).sort((a,b)=>a.x-b.x||a.c-b.c);
+const ponV=v=>Object.entries(v[5][S.zona]||{}).filter(([c])=>ukl(+c)).map(([c,l])=>({c:+c,x:l[0][0],n:l[0][1],pak:l[0][2],a:l[0][4],o:l[0][5],l})).sort((a,b)=>a.x-b.x||a.c-b.c);
+const JED={kg:'kg',l:'l',kom:'kom'};
+const poj=(p,x)=>p[3]?`${br(p[3]>=1?p[3]:Math.round(p[3]*1000))} ${p[3]>=1?p[4]:p[4]=='kg'?'g':'ml'}`+(p[3]!=1&&p[3]>=.02?` · ${eur(x/p[3])}/${p[4]}`:''):'';
+const uK=id=>S.kos.some(k=>k[0]==id);
+const mnoz=(b,a,c,d)=>b%10==1&&b%100!=11?a:b%10>1&&b%10<5&&(b%100<10||b%100>20)?c:d;
+const lanac=k=>`${k} ${mnoz(k,'lanac','lanca','lanaca')}`;
+const plus=id=>`<button class="plus${uK(id)?' da':''}" data-k="${esc(id)}" aria-pressed="${uK(id)}" aria-label="${uK(id)?'Makni iz košarice':'Dodaj u košaricu'}"><i>${ik(uK(id)?'kvaka':'plus')}</i></button>`;
+const redP=p=>{const o=pon(p);if(!o.length)return'';const max=o[o.length-1].x,j=o.filter(q=>q.x==o[0].x).length;return `<div class="p"><button data-p="${p[0]}"><span class="n"><b>${esc(p[1])}</b><span>${j>1&&j==o.length?'ista cijena u '+lanac(j):j>1?esc(M.lanci[o[0].c])+' i još '+(j-1):esc(M.lanci[o[0].c])}${max>o[0].x?` · do ${eur(max)}`:''}</span></span><span class="c"><b>${eur(o[0].x)}</b><span>${poj(p,o[0].x).split(' · ')[1]||''}</span></span></button>${plus('p:'+p[0])}</div>`};
+const redV=v=>{const o=ponV(v);if(!o.length)return'';return `<div class="p"><button data-v="${v[0]}"><span class="n"><b>${esc(v[1])}</b><span>${esc(M.lanci[o[0].c])}${o.length>1?`, zatim ${esc(M.lanci[o[1].c])} ${eur(o[1].x)}`:''}</span></span><span class="c"><b>${eur(o[0].x)}</b><span>za ${JED[v[3]]}</span></span></button>${plus('v:'+v[0])}</div>`};
+const natrag=t=>`<button class="natrag" data-natrag>${ik('lijevo',20)}${t}</button>`;
+function duga(l,f,kljuc){const k=pog.kol||60;return l.slice(0,k).map(f).join('')+(l.length>k?`<div class="p"><button data-jos style="justify-content:center;padding-right:6px;font-weight:600">Prikaži još (${(l.length-k).toLocaleString('hr-HR')})</button></div>`:'')}
+function trazi(q){const r=asc(q).split(/\s+/).filter(Boolean),z=[];for(const p of P){if(!r.every(w=>p.t.includes(w)))continue;let b=Object.keys(p[5]).length/4;if((' '+p.t).includes(' '+r[0]))b+=4;if(p.t.startsWith(r[0]))b+=6;z.push([b,p])}return z.sort((a,b)=>b[0]-a[0]).map(x=>x[1]).filter(p=>pon(p).length)}
+const E={
+cijene(){
+ const q=$('q').value.trim();
+ if(/^\d{8,14}$/.test(q)){const p=PM.get(q.replace(/^0+/,''));return p?`<div class="lista">${redP(p)}</div>`:`<p>Za barkod ${esc(q)} nema usporedbe. Prodaje ga manje od tri lanca ili nije u cjenicima.</p>`}
+ if(q.length>1){const r=asc(q).split(/\s+/),vs=V.filter(v=>r.every(w=>asc(v[1]).includes(w))&&ponV(v).length),l=trazi(q);
+  return !vs.length&&!l.length?`<p>Nema rezultata za „${esc(q)}”. Probaj kraći naziv, npr. samo marku.</p>`:(vs.length?`<section><h2>Osnovne namirnice</h2><div class="lista">${vs.map(redV).join('')}</div></section>`:'')+(l.length?`<section><div class="zagl"><h2>Proizvodi</h2><span class="tih">${l.length.toLocaleString('hr-HR')}</span></div><div class="lista">${duga(l,redP)}</div></section>`:'')}
+ if(pog.kat!=null){const red=pog.red||'z';let l=P.filter(p=>p[2]==pog.kat).map(p=>[p,pon(p)]).filter(x=>x[1].length);
+  if(red=='r')l=l.filter(x=>x[1].length>1).sort((a,b)=>b[1][b[1].length-1].x/b[1][0].x-a[1][a[1].length-1].x/a[1][0].x);else if(red=='a')l.sort((a,b)=>a[0][1].localeCompare(b[0][1],'hr'));else l.sort((a,b)=>b[1].length-a[1].length);
+  const vs=V.filter(v=>v[2]==pog.kat);
+  return natrag('Sve kategorije')+`<h2>${esc(M.kategorije[pog.kat])}</h2><div class="cip">${[['z','Najviše trgovina'],['r','Najveća razlika'],['a','Po abecedi']].map(([k,t])=>`<button data-red="${k}" aria-pressed="${red==k}">${t}</button>`).join('')}</div>${vs.length&&red=='z'?`<section><div class="lista">${vs.map(redV).join('')}</div></section>`:''}<div class="lista">${duga(l.map(x=>x[0]),redP)}</div>`}
+ const kr=M.kategorije.map((k,i)=>[k,i,P.filter(p=>p[2]==i).length]);
+ return `<section><div class="zagl"><h2>Osnovne namirnice</h2><span class="tih">najniža cijena</span></div><div class="lista">${(pog.sve?V:V.slice(0,8)).map(redV).join('')}${pog.sve?'':`<div class="p"><button data-sve style="justify-content:center;padding-right:6px;font-weight:600">Prikaži svih ${V.length}</button></div>`}</div></section><section><h2>Kategorije</h2><div class="kat">${kr.map(([k,i,b])=>`<button data-kat="${i}">${esc(k)}<span>${b.toLocaleString('hr-HR')} proizvoda</span></button>`).join('')}</div></section>`},
+akcije(){
+ const c0=pog.lan,l=[];
+ for(const p of P){const o=pon(p);for(const x of o){if(!x.a||!x.o||(c0!=null&&x.c!=c0))continue;const s=1-x.x/x.o;if(s<.1||s>.75)continue;const dr=o.filter(y=>y.c!=x.c);l.push({p,x,s,j:dr.length?dr[0]:null})}}
+ l.sort((a,b)=>b.s-a.s);
+ const ln=M.lanci.map((t,i)=>i).filter(ukl);
+ const red=a=>`<div class="p"><button data-p="${a.p[0]}"><span class="n"><b>${esc(a.p[1])}</b><span>${esc(M.lanci[a.x.c])}${a.j&&a.j.x<=a.x.x?a.j.x<a.x.x?` · jeftinije: ${esc(M.lanci[a.j.c])}, ${eur(a.j.x)}`:` · ista cijena: ${esc(M.lanci[a.j.c])}`:' · najniža cijena'}</span></span><span class="c"><b>${eur(a.x.x)}</b><span class="post">−${Math.round(a.s*100)} %</span></span></button>${plus('p:'+a.p[0])}</div>`;
+ return `<div class="cip"><button data-lan="" aria-pressed="${c0==null}">Svi lanci</button>${ln.map(i=>`<button data-lan="${i}" aria-pressed="${c0==i}">${esc(M.lanci[i])}</button>`).join('')}</div><div class="zagl"><h2>Najveća sniženja</h2><span class="tih">${l.length.toLocaleString('hr-HR')}</span></div>${l.length?`<div class="lista">${duga(l,red)}</div>`:'<p>U ovom području danas nema označenih sniženja za taj lanac.</p>'}<p class="tih" style="margin-top:12px">Postotak je u odnosu na redovnu ili baznu cijenu koju objavljuje sam lanac.</p>`},
+kosarica(){
+ if(!S.kos.length)return `<div class="racun"><h2>Košarica je prazna</h2><p class="tih" style="margin-bottom:16px">Dodaj artikle plusom ili kreni od gotovog popisa osnovnih namirnica.</p><button class="gumb" data-primjer>Dodaj 12 osnovnih</button></div><div class="zub"></div>`;
+ const st=stavke(),r=racun(st),naj=r.puni[0];
+ const lst=st.map(s=>`<div class="st"><button class="n" ${s.v?`data-v="${s.v[0]}"`:s.p?`data-p="${s.p[0]}"`:''}>${esc(s.ime)}<span>${s.o.length?`${esc(s.kol)} · ${esc(M.lanci[s.o[0].c])} ${eur(s.o[0].x)}`:'nema u ovom području'}</span></button><div class="kol"><button data-m="${esc(s.id)}" aria-label="Manje">${ik(s.k>1?'minus':'x',20)}</button><b>${s.k}</b><button data-v1="${esc(s.id)}" aria-label="Više">${ik('plus',20)}</button></div></div>`).join('');
+ const mx=r.puni.length?r.puni[r.puni.length-1].z:1;
+ return (naj?`<div class="naj"><p>Najjeftinija cijela košarica</p><b>${esc(M.lanci[naj.c])}, ${eur(naj.z)}</b><p>${r.puni.length>1?`${eur(mx-naj.z)} manje od najskupljeg lanca (${esc(M.lanci[r.puni[r.puni.length-1].c])})`:''}</p></div>`:'')+
+ `<section><div class="racun"><div class="zagl"><h2>Popis</h2><button class="tih" data-isprazni style="min-height:32px;text-decoration:underline">Isprazni</button></div>${lst}</div><div class="zub"></div></section>`+
+ (r.puni.length?`<section><h2>Po lancima</h2><div class="dvije poredak">${r.puni.map((x,i)=>`<div class="t${i?'':' prvi'}"><span>${esc(M.lanci[x.c])}</span><span class="tr"><i style="width:${x.z/mx*100}%"></i></span><b>${eur(x.z)}</b>${x.ned?`<em>nema ${x.ned} od ${st.length}, ${x.ned==1?'za njega':'za njih'} je uračunat prosjek</em>`:''}</div>`).join('')}</div>${r.malo.length?`<p class="tih" style="margin-top:10px">Premalo artikala s popisa za usporedbu: ${r.malo.map(c=>esc(M.lanci[c])).join(', ')}.</p>`:''}</section>`:'')+
+ (r.par&&naj&&naj.z-r.par.z>=.5?`<section><h2>U dvije trgovine</h2><div class="dvije"><b style="font-size:20px">${esc(M.lanci[r.par.a])} + ${esc(M.lanci[r.par.b])}, ${eur(r.par.z)}</b><p class="tih">Ušteda ${eur(naj.z-r.par.z)} u odnosu na ${esc(M.lanci[naj.c])}.</p>${[r.par.a,r.par.b].map(c=>`<p style="margin-top:12px"><b>${esc(M.lanci[c])}</b><br>${st.filter(s=>s.gdje==c).map(s=>esc(s.ime)).join(', ')}</p>`).join('')}</div></section>`:'')+
+ `<p class="tih">Osnovne namirnice preračunate su na istu količinu. Stvarni račun može odstupati zbog veličine pakiranja.</p>`},
+postavke(){
+ return `<section><h2>Lanci koje uspoređujem</h2><div class="lista">${M.lanci.map((l,i)=>M.imaZona[i][S.zona]?`<label class="prek"><span>${esc(l)}</span><input type="checkbox" id="lanac${i}" data-lanac="${i}" ${S.bez.includes(i)?'':'checked'}></label>`:'').join('')}</div></section>
+ <section><h2>Trgovine, ${esc(M.zone[S.zona])}</h2><div class="lista">${M.lanci.map((l,i)=>{const t=M.trgovine.filter(t=>t[0]==i&&t[1]==S.zona);return t.length?`<details><summary>${esc(l)} <span class="tih">${t.length}</span></summary><ul>${t.map(x=>`<li>${esc(x[3])}, ${esc(x[2])}</li>`).join('')}</ul></details>`:''}).join('')}</div></section>
+ <section><h2>O cijenama</h2><p>Cijene su iz službenih cjenika koje lanci objavljuju, preko servisa <a href="https://cijene.dev" style="color:inherit">cijene.dev</a>. Prikazana je cijena koju ima najviše trgovina lanca u odabranom području, pa u pojedinoj trgovini može biti drukčija. Na kraju vrijedi cijena na polici.</p></section>`}
+};
+function stavke(){return S.kos.map(([id,k])=>{if(id[0]=='v'){const v=VM.get(id.slice(2));if(!v)return null;const q=v[4]*k;return{id,k,v,ime:v[1],kol:q<1&&v[3]!='kom'?Math.round(q*1000)+(v[3]=='kg'?' g':' ml'):br(q)+' '+v[3],o:ponV(v).map(o=>({c:o.c,x:o.x*q}))}}const p=PM.get(id.slice(2));return p?{id,k,p,ime:p[1],kol:k+' kom',o:pon(p).map(o=>({c:o.c,x:o.x*k}))}:null}).filter(Boolean)}
+function racun(st){const s=st.filter(x=>x.o.length),pro=x=>x.o.reduce((a,o)=>a+o.x,0)/x.o.length,naj=(x,l)=>x.o.find(o=>l.includes(o.c)),lan=M.lanci.map((_,i)=>i).filter(ukl);
+ const jed=lan.map(c=>{let z=0,ned=0;for(const x of s){const o=naj(x,[c]);if(o)z+=o.x;else{ned++;z+=pro(x)}}return{c,z,ned}}),g=s.length*.6;
+ const puni=jed.filter(x=>s.length-x.ned>=g&&x.ned<s.length).sort((a,b)=>a.z-b.z),malo=jed.filter(x=>!puni.includes(x)).map(x=>x.c);
+ let par=null;for(let i=0;i<puni.length;i++)for(let j=i+1;j<puni.length;j++){const a=puni[i].c,b=puni[j].c;let z=0,ned=0;for(const x of s){const o=naj(x,[a,b]);if(o)z+=o.x;else{ned++;z+=pro(x)}}if(!par||ned<par.ned||ned==par.ned&&z<par.z)par={a,b,z,ned}}
+ if(par)for(const x of st){const o=x.o.length&&naj(x,[par.a,par.b]);x.gdje=o?o.c:null}
+ return{puni,malo,par}}
+function crtaj(gore){const T={cijene:'Cijene',akcije:'Akcije',kosarica:'Košarica',postavke:'Postavke'};
+ $('naslov').textContent=pog.tab=='cijene'?'Cijene PGŽ':T[pog.tab];$('trazi').hidden=pog.tab!='cijene';
+ $('nav').innerHTML=Object.keys(T).map(t=>`<button data-tab="${t}" ${pog.tab==t?'aria-current="page"':''}>${ik(t)}${T[t]}${t=='kosarica'&&S.kos.length?`<span id="broj">${S.kos.length}</span>`:''}</button>`).join('');
+ $('tijelo').innerHTML=E[pog.tab]();if(gore)$('m').scrollTop=0}
+function otvori(id){const v=id[0]=='v'&&VM.get(id.slice(2)),p=!v&&PM.get(id.slice(2));if(!v&&!p)return;const o=v?ponV(v):pon(p),mx=o.length?o[o.length-1].x:1,j=v?'/'+v[3]:'';
+ $('du').innerHTML=`<button class="zatv" data-zatvori aria-label="Zatvori">${ik('x')}</button><h2>${esc(v?v[1]:p[1])}</h2><p class="tih">${v?'Najjeftiniji proizvod te vrste u svakom lancu, po '+v[3]:esc([poj(p,o[0]?.x||0).split(' · ')[0],M.kategorije[p[2]],'barkod '+p[0]].filter(Boolean).join(' · '))}</p><div class="poredak">${o.map((x,i)=>`<div class="t${x.x==o[0].x?' prvi':''}"><span>${esc(M.lanci[x.c])}</span><span class="tr"><i style="width:${x.x/mx*100}%"></i></span><b>${eur(x.x)}</b>${v?`<em>${esc(x.n)}, ${eur(x.pak)}${x.a?' · akcija':''}</em>`:x.a?`<em>akcija${x.o?', inače '+eur(x.o):''}</em>`:''}</div>`).join('')||'<p>Nema cijena u ovom području.</p>'}</div><button class="gumb${uK(id)?' o':''}" style="width:100%" data-k="${esc(id)}">${uK(id)?'Makni iz košarice':'Dodaj u košaricu'}</button>`;$('d').dataset.id=id;if(!$('d').open)$('d').showModal()}
+let tp;const poruka=t=>{const e=$('poruka');e.textContent=t;e.style.opacity=1;clearTimeout(tp);tp=setTimeout(()=>e.style.opacity=0,1800)};
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(e.target==$('d')){$('d').close();return}if(!b||!M)return;const a=b.dataset;
+ if('zatvori'in a)$('d').close();
+ else if('k'in a){const i=S.kos.findIndex(k=>k[0]==a.k);if(i<0){S.kos.push([a.k,1]);poruka('Dodano u košaricu')}else{S.kos.splice(i,1);poruka('Maknuto iz košarice')}spremi();if($('d').open)otvori($('d').dataset.id);crtaj()}
+ else if(a.tab){pog={tab:a.tab};if(a.tab=='cijene')$('q').value='';crtaj(1)}
+ else if(a.kat){pog={tab:'cijene',kat:+a.kat};crtaj(1)}
+ else if(a.red){pog.red=a.red;pog.kol=0;crtaj()}
+ else if('lan'in a){pog.lan=a.lan===''?null:+a.lan;pog.kol=0;const x=b.parentNode.scrollLeft;crtaj(1);document.querySelector('.cip').scrollLeft=x}
+ else if('jos'in a){pog.kol=(pog.kol||60)+100;crtaj()}
+ else if('sve'in a){pog.sve=1;crtaj()}
+ else if('natrag'in a){pog={tab:'cijene'};crtaj(1)}
+ else if('primjer'in a){S.kos=['mlijeko-trajno','jaja','maslac','kruh','brasno','secer','ulje-suncokret','riza','tjestenina','kava','krumpir','toaletni-papir'].map(x=>['v:'+x,1]);spremi();crtaj(1)}
+ else if('isprazni'in a){const st=S.kos;S.kos=[];spremi();crtaj(1);poruka('Košarica je ispražnjena')}
+ else if(a.v1||a.m){const id=a.v1||a.m,k=S.kos.find(x=>x[0]==id);k[1]+=a.v1?1:-1;if(k[1]<1)S.kos=S.kos.filter(x=>x!=k);spremi();crtaj()}
+ else if(a.p)otvori('p:'+a.p);else if(a.v)otvori('v:'+a.v);
+ else if(b.id=='skener')skeniraj()});
+document.addEventListener('change',e=>{const l=e.target.dataset?.lanac;if(l!=null){S.bez=e.target.checked?S.bez.filter(x=>x!=l):[...S.bez,+l];spremi()}else if(e.target.id=='zona'){S.zona=+e.target.value;spremi();crtaj()}});
+let tq;$('q').addEventListener('input',()=>{clearTimeout(tq);tq=setTimeout(()=>{pog={tab:'cijene'};if(M)crtaj(1)},120)});
+async function skeniraj(){let s;try{s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch{poruka('Kamera nije dostupna');return}
+ $('du').innerHTML=`<button class="zatv" data-zatvori aria-label="Zatvori">${ik('x')}</button><h2 style="margin-bottom:14px">Skeniraj barkod</h2><video id="vid" playsinline muted></video>`;$('d').dataset.id='';$('d').showModal();const v=$('vid');v.srcObject=s;await v.play();const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a']});
+ const stop=()=>s.getTracks().forEach(t=>t.stop());$('d').addEventListener('close',stop,{once:true});
+ while($('d').open&&$('vid')){const r=await det.detect(v).catch(()=>[]);if(r[0]){$('d').close();$('q').value=r[0].rawValue;pog={tab:'cijene'};crtaj(1);const p=PM.get(r[0].rawValue.replace(/^0+/,''));if(p)otvori('p:'+p[0]);break}await new Promise(f=>setTimeout(f,200))}}
+async function start(){try{const g=async f=>{const r=await fetch('data/'+f+'.json');if(!r.ok)throw 0;return r.json()};
+ [M,V]=await Promise.all([g('meta'),g('vrste')]);
+ if(!M.zone[S.zona])S.zona=0;
+ const d=new Date(M.datum+'T12:00');$('datum').textContent='Cijene od '+d.toLocaleDateString('hr-HR',{day:'numeric',month:'numeric',year:'numeric'})+((Date.now()-d)/864e5>3?' (stare)':'');
+ $('zona').innerHTML=M.zone.map((z,i)=>`<option value="${i}" ${i==S.zona?'selected':''}>${esc(z)}</option>`).join('');
+ V.forEach(v=>VM.set(v[0],v));P=await g('proizvodi');P.forEach(p=>{p.t=asc(p[1]);PM.set(p[0],p)});crtaj()
+ }catch(e){console.error(e);$('datum').textContent='';$('tijelo').innerHTML='<p>Cijene se nisu učitale. Provjeri vezu i otvori aplikaciju ponovno.</p>'}
+ if('BarcodeDetector'in window&&navigator.mediaDevices&&self===top)$('skener').hidden=false;
+ if('serviceWorker'in navigator&&self===top&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{})}
+start();
+}
+</script></body></html>
