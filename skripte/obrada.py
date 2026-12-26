@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Iz dnevne arhive cijene.dev izdvaja cijene za Primorsko-goransku županiju.
+"""Iz dnevne arhive cijene.dev izdvaja cijene po županijama i područjima (jedna mapa po županiji).
 Upotreba: python3 obrada.py izlazna_mapa GGGG-MM-DD [mapa_s_arhivama]
 Ako neki lanac tog dana nije objavio cjenik (praznik, kašnjenje), uzima se njegov zadnji, najviše 7 dana star."""
 import sys, os, re, json, zipfile, tempfile, statistics as stat, unicodedata, subprocess, datetime
@@ -7,6 +7,9 @@ from collections import defaultdict
 import duckdb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vrste import V
+from podrucja import ZUP, POST, NAS, kljuc, smjesti
+from functools import lru_cache
+from collections import Counter
 OUT, DATUM = sys.argv[1:3]
 ARH = sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp()
 UNATRAG = 7
@@ -30,15 +33,18 @@ def izvori():
         if len(izv) == len(LANCI): break
     return izv
 LANCI = [("konzum","Konzum"),("lidl","Lidl"),("kaufland","Kaufland"),("spar","Spar"),("eurospin","Eurospin"),("plodine","Plodine"),("tommy","Tommy"),("studenac","Studenac"),
- ("trgovina-krk","Trgovina Krk"),("gavranovic","Gavranović"),("jadranka_trgovina","Jadranka"),("stanic","Diskont Stanić"),("dm","dm"),("bipa","Bipa")]
+ ("trgovina-krk","Trgovina Krk"),("gavranovic","Gavranović"),("jadranka_trgovina","Jadranka"),("stanic","Diskont Stanić"),("dm","dm"),("bipa","Bipa"),
+ # novi lanci uvijek na kraj: redni broj je spremljen u postavkama korisnika
+ ("ktc","KTC"),("ntl","NTL"),("boso","Boso"),("trgocentar","Trgocentar"),("bakmaz","Bakmaz"),("ribola","Ribola")]
 CI = {k:i for i,(k,_) in enumerate(LANCI)}
-ZONE = [("rijeka","Rijeka i okolica","Rijeka|Viškovo|Kastav|Matulji|Kostrena|Čavle|Kukuljanovo|Bakar|Škrljevo|Marinići|Opatija|Lovran|Ičići|Volosko|Jurdani|Rubeši|Pobri|Rukavac|Veprinac|Mošćenička Draga|Dražice|Cernik|Klana|Šapjane|Krasica|Hreljin|Zlobin|Kraljevica|Bakarac|Šmrika|Podhum|Jelenje|Praputnjak"),
+# u Primorsko-goranskoj su područja zadana ručno, po mjestima
+PGZ = [("rijeka","Rijeka i okolica","Rijeka|Viškovo|Kastav|Matulji|Kostrena|Čavle|Kukuljanovo|Bakar|Škrljevo|Marinići|Opatija|Lovran|Ičići|Volosko|Jurdani|Rubeši|Pobri|Rukavac|Veprinac|Mošćenička Draga|Dražice|Cernik|Klana|Šapjane|Krasica|Hreljin|Zlobin|Kraljevica|Bakarac|Šmrika|Podhum|Jelenje|Praputnjak"),
  ("gorski-kotar","Gorski kotar","Delnice|Fužine|Benkovac Fužinski|Lokve|Lič|Vrata|Mrkopalj|Ravna Gora|Skrad|Brod Moravice|Vrbovsko|Moravice|Gomirje|Lukovdol|Severin na Kupi|Čabar|Tršće|Gerovo|Prezid"),
  ("crikvenica","Crikvenica i Vinodol","Crikvenica|Selce|Dramalj|Jadranovo|Novi Vinodolski|Klenovica|Bribir|Grižane|Tribalj|Triblje|Drivenik"),
  ("krk","Otok Krk","Krk|Malinska|Omišalj|Njivice|Punat|Baška|Draga Bašćanska|Stara Baška|Vrbnik|Dobrinj|Šilo|Kornić|Pinezići"),
  ("cres-losinj","Cres i Lošinj","Cres|Mali Lošinj|Veli Lošinj|Nerezine|Ćunski|Belej|Osor|Martinšćica|Punta Križa"),
  ("rab","Otok Rab","Rab|Banjol|Barbat|Kampor|Lopar|Supetarska Draga|Palit|Mundanije")]
-GRAD = {g:i for i,(_,_,s) in enumerate(ZONE) for g in s.split("|")}
+GRAD = {g:i for i,(_,_,x) in enumerate(PGZ) for g in x.split("|")}
 KAT = [("mlijecno","Mliječno i jaja"),("kruh","Kruh i pekara"),("meso","Meso i suhomesnato"),("riba","Riba"),("voce","Voće i povrće"),("smrznuto","Smrznuto i sladoled"),("osnovno","Osnovne namirnice"),("konzerve","Konzerve, umaci, začini"),
  ("slatko","Slatko i grickalice"),("kava","Kava i čaj"),("pica","Pića"),("alkohol","Pivo, vino, žestoko"),("djeca","Za bebe"),("ciscenje","Čišćenje i pranje"),("kuca","Papir i kućanstvo"),("higijena","Higijena i kozmetika"),("ljubimci","Kućni ljubimci")]
 OST = "ostalo"
@@ -48,6 +54,7 @@ UN = {"kg":("kg",1),"g":("kg",.001),"gr":("kg",.001),"dag":("kg",.01),"l":("l",1
 def f(x):
     x = str(x).strip(); x = "0"+x if x[:1] in ",." else x
     return float(x.replace(",","."))
+@lru_cache(None)
 def kolicina(name, unit, q):
     """(iznos, jedinica) pakiranja: prvo iz naziva, pa iz polja količine"""
     n = re.sub(r"_\w{1,3}$","",asc(name))
@@ -70,6 +77,7 @@ def kolicina(name, unit, q):
         if "1l" in un.replace(" ","") or b in ("l","lt"): return (round(v,4),"l") if v>0 else (None,None)
     if un=="kg": return 1.0,"kg"
     return None,None
+@lru_cache(None)
 def komada(name, unit, q):
     n = asc(name)
     for p in (r"(\d+)\s*/\s*1\b", r"\b(\d+)\s*(?:kom|rol|r\b|wc|toal)", r"\b(\d+)\s*x?\s*jaj", r"\ba?(\d+)\s*k\b", r"[x*]\s*(\d+)\b"):
@@ -142,6 +150,7 @@ def kategorija(names, votes):
     return {"pice":"pica","higijena":"higijena","ciscenje":"ciscenje"}.get(g,"ostalo")
 MARKE = set("dukat vindija ledo kraš podravka franck zvijezda čepin gavrilović vegeta barilla milka nivea dove violeta nescafe jamnica jana ožujsko karlovačko vrbovec meggle dolcela kotanyi kandit lavazza lino zott president heinz knorr maggi argeta fructal juicy cedevita fanta sprite viro agragold diamant oetker giana calvo palmolive colgate kalodont sensodyne aquafresh ariel persil lenor somat finish fairy domestos cif ajax pampers hipp frutek perutnina cekin klara mlinar dorina kinder nutella nestle haribo pringles orbit badel heineken zdenka belje monini".split())
 VEL = re.compile(r"^[a-zčćžšđ&'’.-]{2,}$")
+@lru_cache(None)
 def uredi(n, br=""):
     n = re.sub(r"_\w{1,3}$","",n); n = re.sub(r"\s+"," ",n).strip(" .,-")
     if sum(c.isupper() for c in n) > sum(c.islower() for c in n):
@@ -150,136 +159,153 @@ def uredi(n, br=""):
         n = " ".join([w[0].capitalize()]+[x.capitalize() if x.strip(".,") in marka or x.strip(".,") in MARKE else x for x in w[1:]])
     n = re.sub(r"(\d)\s*(kg|g|dag|ml|dl|cl)\b",r"\1 \2",n,flags=re.I); n = re.sub(r"(\d)\s*l\b",r"\1 l",n,flags=re.I)
     return re.sub(r"(\d)\.(\d)",r"\1,\2",n)
-def main():
-    con = duckdb.connect(); con.execute("set preserve_insertion_order=false")
-    tmp = tempfile.mkdtemp()
-    P = {}      # (lanac, sifra) -> podaci proizvoda
-    CENE = defaultdict(lambda: defaultdict(list))  # (lanac,sifra) -> zona -> [(cijena, akcija, bazna)]
-    trg = []; brzona = defaultdict(int)
-    izv = izvori()
-    if not any(d == DATUM for _,d in izv.values()): sys.exit("nema novih cijena za " + DATUM)
-    if True:
-        for ch,naziv in LANCI:
-            if ch not in izv: print("NEMA", ch); continue
-            with zipfile.ZipFile(izv[ch][0]) as z:
-                for t in ("stores","products","prices"): z.extract(f"{ch}/{t}.csv", tmp)
-            d = f"{tmp}/{ch}"
-            rd = lambda t: f"read_csv('{d}/{t}.csv',all_varchar=true,header=true)"
-            zs = {}
-            for sid,typ,adr,city,zc in con.execute(f"select store_id,type,address,city,zipcode from {rd('stores')}").fetchall():
-                if ch=="dm": zs[sid] = -1; continue
-                if zc and not zc.startswith("51"): continue
-                zi = GRAD.get((city or "").strip())
-                if zi is None:
-                    if zc: print("nepoznato mjesto", ch, city, zc)
-                    continue
-                if not zc and city=="Bribir" and ch not in("gavranovic",): continue
-                zs[sid] = zi; brzona[(CI[ch],zi)] += 1
-                trg.append([CI[ch], zi, city, uredi(adr or "").title() if (adr or "").isupper() else (adr or "")])
-            if not zs: print("BEZ TRGOVINA", ch); continue
-            con.execute("create or replace table s(id varchar)"); con.executemany("insert into s values(?)", [[k] for k in zs])
-            con.execute(f"create or replace table pr as select distinct p.* from {rd('prices')} p join s on s.id=p.store_id")
-            for pid,bc,n,br,cat,un,q in con.execute(f"select product_id,barcode,name,brand,category,unit,quantity from {rd('products')} where product_id in (select product_id from pr)").fetchall():
-                P[(ch,pid)] = dict(bc=bc or "", n=n or "", br=br or "", cat=cat or "", un=un, q=q)
-            for sid,pid,pc,sp,an,av,up in con.execute("select store_id,product_id,try_cast(price as double),try_cast(special_price as double),try_cast(anchor_price as double),available,try_cast(unit_price as double) from pr").fetchall():
-                if av=="0" or pc is None: continue
-                c = min(pc, sp) if sp and sp>0.02 else pc
-                if c <= 0.02: continue
-                ref = pc if sp and pc>c*1.02 else (an if sp and an and an>c*1.02 else None)
-                if up and abs(up-pc)<.006: P[(ch,pid)]['poj'] = True
-                zz = range(len(ZONE)) if zs[sid]==-1 else (zs[sid],)
-                for zi in zz: CENE[(ch,pid)][zi].append((c, bool(sp), ref))
-            for t in ("stores","products","prices"): os.remove(f"{d}/{t}.csv")
-            print(ch, izv[ch][1], "trgovina", len(zs), "proizvoda", sum(1 for k in CENE if k[0]==ch))
-    if "dm" in izv:
-        for zi in range(len(ZONE)): brzona[(CI["dm"],zi)] = 1
-    # tipična cijena u zoni = ona koju ima najviše trgovina
-    tip = {}
-    for k,zz in CENE.items():
-        o = {}
-        for zi,l in zz.items():
-            br = defaultdict(int)
-            for x in l: br[x] += 1
-            naj = max(br, key=lambda x:(br[x],-x[0])); o[zi] = (*naj, len(l)/max(1,brzona[(CI[k[0]],zi)]))
-        tip[k] = o
+PRI = ["konzum","tommy","spar","kaufland","dm","bipa","plodine","trgovina-krk","gavranovic","studenac","stanic","ktc","ntl","bakmaz","ribola","trgocentar","boso","lidl","eurospin","jadranka_trgovina"]
+KAT_I = {k:i for i,(k,_) in enumerate(KAT)}; KAT_I[OST] = -1
+RX = [(v, re.compile(v[3]), re.compile(v[4]), re.compile(v[9]) if v[9] else None) for v in V]
+KATM = {}
+def kat_pamti(names, votes):
+    k = (names, tuple(sorted(votes.items())))
+    if k not in KATM: KATM[k] = kategorija(list(names), votes)
+    return KATM[k]
+def ucitaj(con, izv, tmp):
+    """sve trgovine i tipične cijene po (županija, područje) u tablice tr i tip, podaci proizvoda u P"""
+    P = {}; trg = defaultdict(list); br = Counter(); bez = []
+    trgovine = {}; veze = defaultdict(Counter)
+    for ch in izv:
+        with zipfile.ZipFile(izv[ch][0]) as z:
+            z.extract(f"{ch}/stores.csv", tmp)
+        trgovine[ch] = con.execute(f"select store_id,address,city,zipcode from read_csv('{tmp}/{ch}/stores.csv',all_varchar=true,header=true)").fetchall()
+        for _,_,city,zc in trgovine[ch]:
+            if zc in POST:
+                t = [y for y in NAS.get(kljuc(city),[]) if y[0] in POST[zc]]
+                if t: veze[kljuc(city)][t[0][0]] += 1
+    con.execute("create table tip(ch int,pid varchar,zup int,zona int,c double,akc boolean,ref double,udio double)")
+    for ch,naziv in LANCI:
+        if ch not in izv: print("NEMA", ch); continue
+        red = []
+        for sid,adr,city,zc in trgovine[ch]:
+            if ch=="dm": continue
+            m = smjesti(city, zc, veze)
+            g = (city or "").strip()
+            if g in GRAD and ((zc or "").startswith("51") or not zc and m and m[0]==0): m = (0, GRAD[g])
+            if not m: bez.append((ch,city,adr)); continue
+            red.append([sid,m[0],m[1]]); br[(CI[ch],*m)] += 1
+            trg[m[0]].append([CI[ch], m[1], city, uredi(adr or "").title() if (adr or "").isupper() else (adr or "")])
+        with zipfile.ZipFile(izv[ch][0]) as z:
+            for t in ("products","prices"): z.extract(f"{ch}/{t}.csv", tmp)
+        d = f"{tmp}/{ch}"; rd = lambda t: f"read_csv('{d}/{t}.csv',all_varchar=true,header=true)"
+        con.execute("create or replace table s(id varchar,zup int,zona int)")
+        if ch=="dm": red = [[sid,-1,-1] for sid,*_ in trgovine[ch]]   # jedan cjenik za cijelu državu
+        if not red: print("BEZ TRGOVINA", ch); continue
+        con.executemany("insert into s values(?,?,?)", red)
+        con.execute(f"""create or replace table pr as select distinct p.store_id,p.product_id pid,s.zup,s.zona,
+            try_cast(price as double) pc,try_cast(special_price as double) sp,try_cast(anchor_price as double) an,try_cast(unit_price as double) up
+            from {rd('prices')} p join s on s.id=p.store_id where coalesce(available,'1')<>'0' and try_cast(price as double) is not null""")
+        con.execute("""create or replace table ci as select *,case when sp>0.02 then least(pc,sp) else pc end c,coalesce(sp,0)<>0 akc from pr""")
+        con.execute("""insert into tip select ?,pid,zup,zona,c,akc,ref,sum(n) over w / b from (
+              select ci.*,count(*) n from (select pid,zup,zona,c,akc,case when akc and pc>c*1.02 then pc when akc and coalesce(an,0)<>0 and an>c*1.02 then an end ref from ci where c>0.02) ci group by all)
+            join (select zup,zona,count(*) b from s group by all) using(zup,zona)
+            window w as (partition by pid,zup,zona)
+            qualify row_number() over (partition by pid,zup,zona order by n desc,c,ref desc nulls last)=1""", [CI[ch]])
+        poj = {r[0] for r in con.execute("select distinct pid from pr where abs(up-pc)<.006").fetchall()}
+        for pid,bc,n,b,cat,un,q in con.execute(f"select product_id,barcode,name,brand,category,unit,quantity from {rd('products')} where product_id in (select pid from ci)").fetchall():
+            bc = bc or ""; e = bc.lstrip("0") if re.fullmatch(r"\d{8,14}", bc) and not (bc.startswith("2") and len(bc)==13) else ""
+            n = n or ""; an = asc(n); vv = []
+            for vi,(v,ri,re_,rm) in enumerate(RX):
+                if ch in ("dm","bipa") and v[2] not in ("higijena","kuca","ciscenje"): continue
+                if not ri.search(an) or re_.search(an) or (rm and not rm.search(an)): continue
+                k = kol_vrste(v, n, an, un, q, pid in poj)
+                if k: vv.append((vi,k))
+            P[(CI[ch],pid)] = (e, n, b or "", asc(cat or "").strip(), un, q, vv)
+        for t in ("stores","products","prices"): os.remove(f"{d}/{t}.csv")
+        print(ch, izv[ch][1], "trgovina", len(red), "proizvoda", con.execute("select count(distinct pid) from tip where ch=?",[CI[ch]]).fetchone()[0], flush=True)
+    return P, trg, br, bez
+def kol_vrste(v, n, an, un, q, poj):
+    """količina pakiranja za vrstu v ili None"""
+    vid,u,mn,mx = v[0],v[5],v[6],v[7]
+    if u=="kom": k = komada(n,un,q)
+    else:
+        k,uu = kolicina(n,un,q)
+        if uu != u and not (k and {uu,u}=={"kg","l"} and vid in ("jogurt","vrhnje","rajcica-pasirana","deterdzent-sude","sampon","pasta-zubi")): return None
+        if k!=1 and poj and re.search(r"\bcca|\bca\.", an): k = 1.0   # rinfuza: cijena je već po kg
+    return k if k and mn<=k<=mx else None
+def zupanija(con, zi, P, trg, br, izv, dst):
+    slug,naziv,_,podr = ZUP[zi]
+    # područja bez ijedne trgovine ne prikazujemo
+    stara = [j for j in range(len(podr)) if any(br[(c,zi,j)] for c in range(len(LANCI)))]
+    nova = {j:i for i,j in enumerate(stara)}; NZ = len(stara)
+    b = lambda c,z: 1 if LANCI[c][0]=="dm" and "dm" in izv else br[(c,zi,stara[z])]
+    tip = defaultdict(dict)
+    for c,pid,z,x,a,ref,ud in con.execute("select ch,pid,zona,c,akc,ref,udio from tip where zup=?",[zi]).fetchall(): tip[(c,pid)][nova[z]] = (x,a,ref,ud)
+    for c,pid,x,a,ref in con.execute("select ch,pid,c,akc,ref from tip where zup=-1").fetchall(): tip[(c,pid)] = {z:(x,a,ref,1) for z in range(NZ)}
     # --- isti proizvodi po barkodu
     ean = defaultdict(dict)
-    for (ch,pid),zz in tip.items():
-        p = P.get((ch,pid));
-        if not p: continue
-        b = p["bc"]
-        if not re.fullmatch(r"\d{8,14}", b) or b.startswith("2") and len(b)==13: continue
-        b = b.lstrip("0")
-        if ch in ean[b] and len(tip[(ch,ean[b][ch])])>=len(zz): continue
-        ean[b][ch] = pid
-    RED = ["kaufland","dm","konzum","tommy","spar","bipa","plodine","lidl","eurospin","studenac","trgovina-krk","gavranovic","stanic","jadranka_trgovina"]
-    PRI = ["konzum","tommy","spar","kaufland","dm","bipa","plodine","trgovina-krk","gavranovic","studenac","stanic","lidl","eurospin","jadranka_trgovina"]
-    kat_i = {k:i for i,(k,_) in enumerate(KAT)}; kat_i[OST] = -1; pro = []; odb = 0
-    for b,chs in ean.items():
+    for (c,pid),zz in tip.items():
+        p = P.get((c,pid))
+        if not p or not p[0]: continue
+        o = ean[p[0]]
+        if c in o and (len(tip[(c,o[c])]),o[c]) >= (len(zz),pid): continue
+        o[c] = pid
+    pri = [CI[k] for k in PRI]; jaki = {CI["kaufland"],CI["eurospin"]}; pro = []; odb = 0
+    for e,chs in ean.items():
         if len(chs) < 3: continue
-        med = stat.median([stat.median([x[0] for x in tip[(c,p)].values()]) for c,p in chs.items()])
-        ok = {c:p for c,p in chs.items() if med/2.6 <= stat.median([x[0] for x in tip[(c,p)].values()]) <= med*2.6}
+        sr = {c:stat.median([x[0] for x in tip[(c,p)].values()]) for c,p in chs.items()}; med = stat.median(sr.values())
+        ok = {c:p for c,p in chs.items() if med/2.6 <= sr[c] <= med*2.6}
         odb += len(chs)-len(ok)
         if len(ok) < 3: continue
-        votes = defaultdict(int)
-        for c,p in ok.items():
-            g = GRUPA.get(asc(P[(c,p)]["cat"]).strip())
-            if g: votes[g] += 3 if c in ("kaufland","eurospin") else 1
-        k = kategorija([P[(c,ok[c])]["n"] for c in PRI if c in ok][:6], votes)
-        glavni = next(c for c in PRI if c in ok); pp = P[(glavni,ok[glavni])]
-        kol = [kolicina(P[(c,p)]["n"],P[(c,p)]["un"],P[(c,p)]["q"]) for c,p in ok.items()]
-        kol = [x for x in kol if x[0]]; kq = max(set(kol), key=kol.count) if kol else (None,None)
+        votes = defaultdict(int); red = [c for c in pri if c in ok]
+        for c in ok:
+            g = GRUPA.get(P[(c,ok[c])][3])
+            if g: votes[g] += 3 if c in jaki else 1
+        k = KAT_I[kat_pamti(tuple(P[(c,ok[c])][1] for c in red[:6]), votes)]
+        if k < 0: continue   # igračke, papirnica, cigarete i sl.
+        pp = P[(red[0],ok[red[0]])]
+        kol = [kolicina(P[(c,p)][1],P[(c,p)][4],P[(c,p)][5]) for c,p in ok.items()]
+        kol = [x for x in kol if x[0]]; kq = max(sorted(set(kol)), key=kol.count) if kol else (None,None)
         if kq[0] and kol.count(kq) < max(2, len(kol)*.4): kq = (None,None)
         cij = {}; akc = {}
-        for c,p in ok.items():
-            zz = tip[(c,p)]; ima = [zi for zi in range(len(ZONE)) if brzona[(CI[c],zi)]]
-            v = {zz[zi][0] if zi in zz else None for zi in ima}
-            cij[CI[c]] = v.pop() if len(v)==1 else [zz[zi][0] if zi in zz else None for zi in range(len(ZONE))]
+        for c in sorted(ok):
+            zz = tip[(c,ok[c])]; v = {zz[z][0] if z in zz else None for z in range(NZ) if b(c,z)}
+            cij[c] = v.pop() if len(v)==1 else [zz[z][0] if z in zz else None for z in range(NZ)]
             a = [x for x in zz.values() if x[1]]
-            if len(a)*2 > len(zz): akc[CI[c]] = max([x[2] or 0 for x in a]) or 0
-        brend = pp["br"]
-        pro.append([b, uredi(pp["n"], pp["br"]), kat_i[k], kq[0], kq[1], cij, akc])
-    # igračke, papirnica, cigarete i sl. ne idu u aplikaciju; poredaj po zastupljenosti
-    pro = [p for p in pro if p[2]!=kat_i["ostalo"]]
-    pro.sort(key=lambda p:(-len(p[5]), p[1]))
+            if len(a)*2 > len(zz): akc[c] = max(x[2] or 0 for x in a) or 0
+        pro.append([e, uredi(pp[1],pp[2]), k, kq[0], kq[1], cij, akc])
+    pro.sort(key=lambda p:(-len(p[5]), p[1], p[0]))
     # --- osnovne namirnice po vrsti
-    vr = []
-    an = [(k, asc(P[k]["n"])) for k in tip if k in P]
-    for vid,vn,vk,inc,exc,u,mn,mx,qq,must in V:
-        ri,re_,rm = re.compile(inc), re.compile(exc), re.compile(must) if must else None
-        kand = []
-        for (ch,pid),n in an:
-            if ch in ("dm","bipa") and vk not in ("higijena","kuca","ciscenje"): continue
-            if not ri.search(n) or re_.search(n) or (rm and not rm.search(n)): continue
-            p = P[(ch,pid)]
-            if u=="kom": q = komada(p["n"],p["un"],p["q"]); 
-            else:
-                q,uu = kolicina(p["n"],p["un"],p["q"])
-                if uu != u:
-                    if q and {uu,u}=={"kg","l"} and vid in ("jogurt","vrhnje","rajcica-pasirana","deterdzent-sude","sampon","pasta-zubi"): pass
-                    else: continue
-                if q!=1 and p.get("poj") and re.search(r"\bcca|\bca\.", n): q = 1.0   # rinfuza: cijena je već po kg
-            if not q or not mn<=q<=mx: continue
-            kand.append((ch,pid,q))
-        svi = [tip[(c,p)][zi][0]/q for c,p,q in kand for zi in tip[(c,p)]]
-        if not svi: print("PRAZNO", vid); continue
-        med = stat.median(svi); po = {}
-        for zi in range(len(ZONE)):
-            red = {}
-            for c,p,q in kand:
-                x = tip[(c,p)].get(zi)
-                if not x or x[3] < .34 or not med/3.2 <= x[0]/q <= med*3: continue
-                red.setdefault(CI[c],[]).append([round(x[0]/q,3), uredi(P[(c,p)]["n"], P[(c,p)]["br"]), x[0], q, 1 if x[1] else 0, x[2] or 0])
-            po[zi] = {}
-            for c,l in red.items():
-                vid_, top = set(), []
-                for x in sorted(l):
-                    if x[1] not in vid_: vid_.add(x[1]); top.append(x)
-                po[zi][c] = top[:3]
-        vr.append([vid,vn,kat_i[vk],u,qq,po])
-    DAT = os.path.join(OUT); os.makedirs(DAT, exist_ok=True)
-    meta = dict(datum=DATUM, datumi=[izv[k][1] if k in izv else None for k,_ in LANCI], lanci=[n for _,n in LANCI], zone=[n for _,n,_ in ZONE], kategorije=[n for _,n in KAT], trgovine=sorted(trg), imaZona=[[bool(brzona[(c,z)]) for z in range(len(ZONE))] for c in range(len(LANCI))])
+    kand = defaultdict(list); vr = []
+    for (c,pid) in tip:
+        for vi,q in (P.get((c,pid)) or ((),)*7)[6]: kand[vi].append((c,pid,q))
+    for vi,v in enumerate(V):
+        svi = [x[0]/q for c,p,q in kand[vi] for x in tip[(c,p)].values()]
+        po = {z:{} for z in range(NZ)}
+        if svi:
+            med = stat.median(svi)
+            for z in range(NZ):
+                red = defaultdict(list)
+                for c,p,q in kand[vi]:
+                    x = tip[(c,p)].get(z)
+                    if not x or x[3] < .34 or not med/3.2 <= x[0]/q <= med*3: continue
+                    red[c].append([round(x[0]/q,3), uredi(P[(c,p)][1],P[(c,p)][2]), x[0], q, 1 if x[1] else 0, x[2] or 0])
+                for c,l in sorted(red.items()):
+                    vid_, top = set(), []
+                    for x in sorted(l):
+                        if x[1] not in vid_: vid_.add(x[1]); top.append(x)
+                    po[z][c] = top[:3]
+        vr.append([v[0],v[1],KAT_I[v[2]],v[5],v[8],po])
+    meta = dict(datum=DATUM, datumi=[izv[k][1] if k in izv else None for k,_ in LANCI], lanci=[n for _,n in LANCI], zupanija=naziv, zone=[podr[j][0] for j in stara], kategorije=[n for _,n in KAT],
+        trgovine=sorted([c,nova[z],g,a] for c,z,g,a in trg[zi]), imaZona=[[bool(b(c,z)) for z in range(NZ)] for c in range(len(LANCI))])
+    os.makedirs(f"{dst}/{slug}", exist_ok=True)
+    J = lambda x: json.dumps(x,ensure_ascii=False,separators=(",",":"))
     for n,o in (("meta",meta),("proizvodi",pro),("vrste",vr)):
-        with open(f"{DAT}/{n}.json","w",encoding="utf-8") as h: h.write(json.dumps(o,ensure_ascii=False,separators=(",",":")) if n=="meta" else "[\n"+",\n".join(json.dumps(x,ensure_ascii=False,separators=(",",":")) for x in o)+"\n]\n")
-    print("proizvoda",len(pro),"odbačeno cijena",odb,"vrsta",len(vr))
+        with open(f"{dst}/{slug}/{n}.json","w",encoding="utf-8") as h: h.write(J(o) if n=="meta" else "[\n"+",\n".join(map(J,o))+"\n]\n")
+    print(f"{slug}: trgovina {len(trg[zi])}, područja {NZ}, proizvoda {len(pro)}, odbačeno cijena {odb}, vrsta {sum(1 for v in vr if any(v[5].values()))}", flush=True)
+    return [slug, naziv, len(trg[zi])]
+def main():
+    izv = izvori()
+    if not any(d == DATUM for _,d in izv.values()): sys.exit("nema novih cijena za " + DATUM)
+    tmp = tempfile.mkdtemp(); con = duckdb.connect(f"{tmp}/r.db"); con.execute("set preserve_insertion_order=false")
+    P, trg, br, bez = ucitaj(con, izv, tmp)
+    print("nesmješteno trgovina", len(bez), dict(Counter(x[0] for x in bez)))
+    popis = [zupanija(con, i, P, trg, br, izv, OUT) for i in range(len(ZUP))]
+    with open(f"{OUT}/zupanije.json","w",encoding="utf-8") as h: json.dump(dict(datum=DATUM,zupanije=popis),h,ensure_ascii=False,separators=(",",":"))
 main()
