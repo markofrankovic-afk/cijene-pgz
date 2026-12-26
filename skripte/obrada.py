@@ -1,12 +1,34 @@
 #!/usr/bin/env python3
 """Iz dnevne arhive cijene.dev izdvaja cijene za Primorsko-goransku županiju.
-Upotreba: python3 obrada.py arhiva.zip izlazna_mapa GGGG-MM-DD"""
-import sys, os, re, json, zipfile, tempfile, statistics as stat, unicodedata
+Upotreba: python3 obrada.py izlazna_mapa GGGG-MM-DD [mapa_s_arhivama]
+Ako neki lanac tog dana nije objavio cjenik (praznik, kašnjenje), uzima se njegov zadnji, najviše 7 dana star."""
+import sys, os, re, json, zipfile, tempfile, statistics as stat, unicodedata, subprocess, datetime
 from collections import defaultdict
 import duckdb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vrste import V
-ZIPF, OUT, DATUM = sys.argv[1:4]
+OUT, DATUM = sys.argv[1:3]
+ARH = sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp()
+UNATRAG = 7
+def arhiva(dan):
+    """putanja arhive za taj dan, po potrebi je preuzima; None ako je nema"""
+    p = os.path.join(ARH, dan + ".zip")
+    if not os.path.exists(p):
+        r = subprocess.run(["curl","-fsSL","--retry","3","-o",p+".dio",f"https://api.cijene.dev/v0/archive/{dan}.zip"])
+        if r.returncode: return None
+        os.rename(p+".dio", p)
+    return p if zipfile.is_zipfile(p) else None
+def izvori():
+    """za svaki lanac najnovija arhiva u kojoj ima cjenik: {lanac: (putanja, dan)}"""
+    d0 = datetime.date.fromisoformat(DATUM); izv = {}
+    for i in range(UNATRAG+1):
+        dan = (d0 - datetime.timedelta(days=i)).isoformat(); p = arhiva(dan)
+        if not p: print("nema arhive", dan); continue
+        with zipfile.ZipFile(p) as z: vel = {x.filename: x.file_size for x in z.infolist()}
+        for ch,_ in LANCI:
+            if ch not in izv and vel.get(f"{ch}/prices.csv",0) > 1000 and vel.get(f"{ch}/stores.csv",0) > 0: izv[ch] = (p, dan)
+        if len(izv) == len(LANCI): break
+    return izv
 LANCI = [("konzum","Konzum"),("lidl","Lidl"),("kaufland","Kaufland"),("spar","Spar"),("eurospin","Eurospin"),("plodine","Plodine"),("tommy","Tommy"),("studenac","Studenac"),
  ("trgovina-krk","Trgovina Krk"),("gavranovic","Gavranović"),("jadranka_trgovina","Jadranka"),("stanic","Diskont Stanić"),("dm","dm"),("bipa","Bipa")]
 CI = {k:i for i,(k,_) in enumerate(LANCI)}
@@ -134,11 +156,13 @@ def main():
     P = {}      # (lanac, sifra) -> podaci proizvoda
     CENE = defaultdict(lambda: defaultdict(list))  # (lanac,sifra) -> zona -> [(cijena, akcija, bazna)]
     trg = []; brzona = defaultdict(int)
-    with zipfile.ZipFile(ZIPF) as z:
-        imena = set(z.namelist())
+    izv = izvori()
+    if not any(d == DATUM for _,d in izv.values()): sys.exit("nema novih cijena za " + DATUM)
+    if True:
         for ch,naziv in LANCI:
-            if f"{ch}/prices.csv" not in imena: print("NEMA", ch); continue
-            for t in ("stores","products","prices"): z.extract(f"{ch}/{t}.csv", tmp)
+            if ch not in izv: print("NEMA", ch); continue
+            with zipfile.ZipFile(izv[ch][0]) as z:
+                for t in ("stores","products","prices"): z.extract(f"{ch}/{t}.csv", tmp)
             d = f"{tmp}/{ch}"
             rd = lambda t: f"read_csv('{d}/{t}.csv',all_varchar=true,header=true)"
             zs = {}
@@ -166,8 +190,9 @@ def main():
                 zz = range(len(ZONE)) if zs[sid]==-1 else (zs[sid],)
                 for zi in zz: CENE[(ch,pid)][zi].append((c, bool(sp), ref))
             for t in ("stores","products","prices"): os.remove(f"{d}/{t}.csv")
-            print(ch, "trgovina", len(zs), "proizvoda", sum(1 for k in CENE if k[0]==ch))
-    for zi in range(len(ZONE)): brzona[(CI["dm"],zi)] = 1
+            print(ch, izv[ch][1], "trgovina", len(zs), "proizvoda", sum(1 for k in CENE if k[0]==ch))
+    if "dm" in izv:
+        for zi in range(len(ZONE)): brzona[(CI["dm"],zi)] = 1
     # tipična cijena u zoni = ona koju ima najviše trgovina
     tip = {}
     for k,zz in CENE.items():
@@ -218,7 +243,7 @@ def main():
     pro = [p for p in pro if p[2]!=kat_i["ostalo"]]
     pro.sort(key=lambda p:(-len(p[5]), p[1]))
     # --- osnovne namirnice po vrsti
-    vr = []; izv = {}
+    vr = []
     an = [(k, asc(P[k]["n"])) for k in tip if k in P]
     for vid,vn,vk,inc,exc,u,mn,mx,qq,must in V:
         ri,re_,rm = re.compile(inc), re.compile(exc), re.compile(must) if must else None
@@ -253,7 +278,7 @@ def main():
                 po[zi][c] = top[:3]
         vr.append([vid,vn,kat_i[vk],u,qq,po])
     DAT = os.path.join(OUT); os.makedirs(DAT, exist_ok=True)
-    meta = dict(datum=DATUM, lanci=[n for _,n in LANCI], zone=[n for _,n,_ in ZONE], kategorije=[n for _,n in KAT], trgovine=sorted(trg), imaZona=[[bool(brzona[(c,z)]) for z in range(len(ZONE))] for c in range(len(LANCI))])
+    meta = dict(datum=DATUM, datumi=[izv[k][1] if k in izv else None for k,_ in LANCI], lanci=[n for _,n in LANCI], zone=[n for _,n,_ in ZONE], kategorije=[n for _,n in KAT], trgovine=sorted(trg), imaZona=[[bool(brzona[(c,z)]) for z in range(len(ZONE))] for c in range(len(LANCI))])
     for n,o in (("meta",meta),("proizvodi",pro),("vrste",vr)):
         with open(f"{DAT}/{n}.json","w",encoding="utf-8") as h: h.write(json.dumps(o,ensure_ascii=False,separators=(",",":")) if n=="meta" else "[\n"+",\n".join(json.dumps(x,ensure_ascii=False,separators=(",",":")) for x in o)+"\n]\n")
     print("proizvoda",len(pro),"odbačeno cijena",odb,"vrsta",len(vr))

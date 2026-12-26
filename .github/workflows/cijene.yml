@@ -16,9 +16,10 @@ jobs:
       - run: pip install duckdb
       - name: Preuzmi arhivu i izračunaj cijene
         run: |
+          mkdir -p /tmp/arhive
           for i in 0 1 2; do
             D=$(TZ=Europe/Zagreb date -d "-$i day" +%F)
-            if curl -fsSL --retry 3 -o /tmp/a.zip "https://api.cijene.dev/v0/archive/$D.zip" && python3 skripte/obrada.py /tmp/a.zip docs/data "$D"; then exit 0; fi
+            if python3 skripte/obrada.py docs/data "$D" /tmp/arhive; then exit 0; fi
           done
           exit 1
       - uses: actions/upload-pages-artifact@v3
