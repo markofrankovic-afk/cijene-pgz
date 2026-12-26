@@ -149,7 +149,22 @@ def kategorija(names, votes):
         if smije(k) and rx.search(" | ".join(txt[:3])): return k
     return {"pice":"pica","higijena":"higijena","ciscenje":"ciscenje"}.get(g,"ostalo")
 MARKE = set("dukat vindija ledo kraš podravka franck zvijezda čepin gavrilović vegeta barilla milka nivea dove violeta nescafe jamnica jana ožujsko karlovačko vrbovec meggle dolcela kotanyi kandit lavazza lino zott president heinz knorr maggi argeta fructal juicy cedevita fanta sprite viro agragold diamant oetker giana calvo palmolive colgate kalodont sensodyne aquafresh ariel persil lenor somat finish fairy domestos cif ajax pampers hipp frutek perutnina cekin klara mlinar dorina kinder nutella nestle haribo pringles orbit badel heineken zdenka belje monini".split())
+VELIKA = {}   # riječ → točan oblik marke (npr. kotanyi → Kotanyi), puni nauci_marke()
 VEL = re.compile(r"^[a-zčćžšđ&'’.-]{2,}$")
+VEZ = re.compile(r"[a-zčćžšđäöü]{3,}")
+def nauci_marke(P):
+    """riječi koje lanci u stupcu "marka" doista vode kao marku, da ih u svim nazivima pišemo velikim slovom"""
+    svi, kao, lanci = Counter(), Counter(), defaultdict(set)
+    for (c,_), (_, n, b, *_r) in P.items():
+        m = set(re.findall(r"[^\W\d_]{3,}", b.lower())) if b else ()
+        if not m: continue
+        for x in set(re.findall(r"[^\W\d_]{3,}", n.lower())):
+            svi[x] += 1
+            if x in m: kao[x] += 1; lanci[x].add(c)
+    for x,k in kao.items():
+        if k >= 5 and len(lanci[x]) >= 2 and k >= .6*svi[x] and x not in OPCE: VELIKA[x] = x.capitalize()
+    for x in MARKE: VELIKA.setdefault(x, x.capitalize())
+OPCE = set("pekar pekara trgovina trgo tvornica polje podrumi dobro djeca družba drniška grafika farina fior dates live net must from being create boxes cases classics clase economic garden goose good home head hill humble lab late limonce meat mill mills model mlinovi mljekara moods moons nails najfiniji naturel ljuto one park proteini precious rainbow raw sabor secret selection simple solution sorbetto stock superfoods talking tail tangle techniques things toys trade tumble ulov vegetariana vinogradar west wet zlato zmajska znanje zone žito with accessoires among ego difeel dirt heaven heets monday mole proper protect respect spice every twin limun drugi celjske krem original sixty five three nutty mare mane manner pag plantaže proizvodi rekord lista bel dida die delicia due tim tom doh doo klein nice pure".split())
 @lru_cache(None)
 def uredi(n, br=""):
     n = re.sub(r"_\w{1,3}$","",n); n = re.sub(r"\s+"," ",n).strip(" .,-")
@@ -157,6 +172,8 @@ def uredi(n, br=""):
         w = n.lower().split(" ")
         marka = {x for x in re.split(r"[^\wčćžšđ]+", br.lower()) if len(x)>2} - {"kom","proizvod","ostalo","trgovina","sir","mlijeko","kava"}
         n = " ".join([w[0].capitalize()]+[x.capitalize() if x.strip(".,") in marka or x.strip(".,") in MARKE else x for x in w[1:]])
+    w = n.split(" ")
+    n = " ".join([w[0][:1].upper()+w[0][1:]]+[VEZ.sub(lambda m: VELIKA.get(m[0], m[0]), x) if x.islower() else x for x in w[1:]])
     n = re.sub(r"(\d)\s*(kg|g|dag|ml|dl|cl)\b",r"\1 \2",n,flags=re.I); n = re.sub(r"(\d)\s*l\b",r"\1 l",n,flags=re.I)
     return re.sub(r"(\d)\.(\d)",r"\1,\2",n)
 PRI = ["konzum","tommy","spar","kaufland","dm","bipa","plodine","trgovina-krk","gavranovic","studenac","stanic","ktc","ntl","bakmaz","ribola","trgocentar","boso","lidl","eurospin","jadranka_trgovina"]
@@ -306,6 +323,7 @@ def main():
     tmp = tempfile.mkdtemp(); con = duckdb.connect(f"{tmp}/r.db"); con.execute("set preserve_insertion_order=false")
     P, trg, br, bez = ucitaj(con, izv, tmp)
     print("nesmješteno trgovina", len(bez), dict(Counter(x[0] for x in bez)))
+    nauci_marke(P); uredi.cache_clear(); print("marke", len(VELIKA))
     popis = [zupanija(con, i, P, trg, br, izv, OUT) for i in range(len(ZUP))]
     with open(f"{OUT}/zupanije.json","w",encoding="utf-8") as h: json.dump(dict(datum=DATUM,zupanije=popis),h,ensure_ascii=False,separators=(",",":"))
 main()
