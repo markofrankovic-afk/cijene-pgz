@@ -104,3 +104,18 @@ for i,z in enumerate(ZUP):
         for m in ms.split("|"):
             t = [x for x in NAS[kljuc(m)] if x[0]==i]
             if t: VELIKA[kljuc(m)].add(i); VELMJ[(kljuc(m),i)] = (t[0][2],t[0][3])
+def polozaj(city, zup):
+    """približan položaj trgovine: središte naselja (širina, dužina) ili 0, 0"""
+    for k in imena(city):
+        if (k,zup) in VELMJ: return tuple(round(x,3) for x in VELMJ[(k,zup)])
+        t = [x for x in NAS.get(k,[]) if x[0]==zup]
+        if t: return round(t[0][2],3), round(t[0][3],3)
+    return 0, 0
+def mjesta(zup):
+    """sva naselja županije s položajem, za izbor polazišta: [[naziv, širina, dužina], ...]"""
+    v = {}
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)),"naselja.csv"),encoding="utf-8") as h:
+        for r in h:
+            n,_,z,la,lo = r.rstrip("\n").split(";")
+            if int(z)==ZUP[zup][2]: v.setdefault(n,[n,round(float(la),3),round(float(lo),3)])
+    return sorted(v.values())

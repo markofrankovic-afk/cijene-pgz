@@ -7,11 +7,12 @@ from collections import defaultdict
 import duckdb
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from vrste import V
-from podrucja import ZUP, POST, NAS, kljuc, smjesti
+from podrucja import ZUP, POST, NAS, kljuc, smjesti, polozaj, mjesta
 from functools import lru_cache
 from collections import Counter
-OUT, DATUM = sys.argv[1:3]
-ARH = sys.argv[3] if len(sys.argv) > 3 else tempfile.mkdtemp()
+GLAVNI = __name__ == "__main__"      # povijest.py uvozi funkcije odavde
+OUT, DATUM = sys.argv[1:3] if GLAVNI else (None, None)
+ARH = sys.argv[3] if GLAVNI and len(sys.argv) > 3 else tempfile.mkdtemp()
 UNATRAG = 7
 def arhiva(dan):
     """putanja arhive za taj dan, po potrebi je preuzima; None ako je nema"""
@@ -207,7 +208,7 @@ def ucitaj(con, izv, tmp):
             if g in GRAD and ((zc or "").startswith("51") or not zc and m and m[0]==0): m = (0, GRAD[g])
             if not m: bez.append((ch,city,adr)); continue
             red.append([sid,m[0],m[1]]); br[(CI[ch],*m)] += 1
-            trg[m[0]].append([CI[ch], m[1], city, uredi(adr or "").title() if (adr or "").isupper() else (adr or "")])
+            trg[m[0]].append([CI[ch], m[1], city, uredi(adr or "").title() if (adr or "").isupper() else (adr or ""), *polozaj(city, m[0])])
         with zipfile.ZipFile(izv[ch][0]) as z:
             for t in ("products","prices"): z.extract(f"{ch}/{t}.csv", tmp)
         d = f"{tmp}/{ch}"; rd = lambda t: f"read_csv('{d}/{t}.csv',all_varchar=true,header=true)"
@@ -309,8 +310,8 @@ def zupanija(con, zi, P, trg, br, izv, dst):
                         if x[1] not in vid_: vid_.add(x[1]); top.append(x)
                     po[z][c] = top[:3]
         vr.append([v[0],v[1],KAT_I[v[2]],v[5],v[8],po])
-    meta = dict(datum=DATUM, datumi=[izv[k][1] if k in izv else None for k,_ in LANCI], lanci=[n for _,n in LANCI], zupanija=naziv, zone=[podr[j][0] for j in stara], kategorije=[n for _,n in KAT],
-        trgovine=sorted([c,nova[z],g,a] for c,z,g,a in trg[zi]), imaZona=[[bool(b(c,z)) for z in range(NZ)] for c in range(len(LANCI))])
+    meta = dict(datum=DATUM, mjesta=mjesta(zi), datumi=[izv[k][1] if k in izv else None for k,_ in LANCI], lanci=[n for _,n in LANCI], zupanija=naziv, zone=[podr[j][0] for j in stara], kategorije=[n for _,n in KAT],
+        trgovine=sorted([c,nova[z],g,a,la,lo] for c,z,g,a,la,lo in trg[zi]), imaZona=[[bool(b(c,z)) for z in range(NZ)] for c in range(len(LANCI))])
     os.makedirs(f"{dst}/{slug}", exist_ok=True)
     J = lambda x: json.dumps(x,ensure_ascii=False,separators=(",",":"))
     for n,o in (("meta",meta),("proizvodi",pro),("vrste",vr)):
@@ -326,4 +327,4 @@ def main():
     nauci_marke(P); uredi.cache_clear(); print("marke", len(VELIKA))
     popis = [zupanija(con, i, P, trg, br, izv, OUT) for i in range(len(ZUP))]
     with open(f"{OUT}/zupanije.json","w",encoding="utf-8") as h: json.dump(dict(datum=DATUM,zupanije=popis),h,ensure_ascii=False,separators=(",",":"))
-main()
+if GLAVNI: main()

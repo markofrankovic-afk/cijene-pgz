@@ -19,7 +19,11 @@ jobs:
           mkdir -p /tmp/arhive
           for i in 0 1 2; do
             D=$(TZ=Europe/Zagreb date -d "-$i day" +%F)
-            if python3 skripte/obrada.py docs/data "$D" /tmp/arhive; then exit 0; fi
+            if python3 skripte/obrada.py docs/data "$D" /tmp/arhive; then
+              # povijest: zadnje objavljeno stanje + novi dan; ako zapne, cijene svejedno idu van, a stanje se čuva
+              python3 skripte/povijest.py docs/data /tmp/arhive || { mkdir -p docs/data/povijest; cp /tmp/arhive/stanje.json.gz docs/data/povijest/ || true; }
+              exit 0
+            fi
           done
           exit 1
       - uses: actions/upload-pages-artifact@v3
